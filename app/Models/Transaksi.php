@@ -6,23 +6,31 @@ use Illuminate\Database\Eloquent\Model;
 
 class Transaksi extends Model
 {
-     protected $table = 'transaksi';
+    protected $table = 'transaksi';
 
     protected $fillable = [
-        'pengguna_id',
-        'metode_pembayaran_id',
+        'user_id',
+        'kode_transaksi',
         'nama_pembeli',
         'total_harga',
+        'metode_pembayaran',
+        'status',
     ];
 
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    // Alias untuk user
     public function pengguna()
     {
-        return $this->belongsTo(Pengguna::class);
+        return $this->belongsTo(User::class, 'user_id');
     }
 
     public function metodePembayaran()
     {
-        return $this->belongsTo(MetodePembayaran::class);
+        return $this->belongsTo(MetodePembayaran::class, 'metode_pembayaran', 'id');
     }
 
     public function detail()

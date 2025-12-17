@@ -15,7 +15,9 @@
         </div>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+
 
         <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition group">
             <div class="flex justify-between items-start">
@@ -29,6 +31,7 @@
             </div>
         </div>
 
+
         <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition group">
             <div class="flex justify-between items-start">
                 <div>
@@ -40,6 +43,7 @@
                 </div>
             </div>
         </div>
+
 
         <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition group">
             <div class="flex justify-between items-start">
@@ -53,19 +57,9 @@
             </div>
         </div>
 
-        <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition group">
-            <div class="flex justify-between items-start">
-                <div>
-                    <p class="text-xs font-medium text-gray-400 uppercase tracking-wider">Rata-rata Transaksi</p>
-                    <h3 class="text-2xl font-bold text-gray-800 mt-2 group-hover:text-orange-600 transition">Rp 57.860</h3>
-                </div>
-                <div class="bg-orange-50 p-2.5 rounded-xl text-orange-600 group-hover:bg-orange-600 group-hover:text-white transition">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
-                </div>
-            </div>
-        </div>
     </div>
 
+    {{-- BAGIAN INI KALO MAU DI RUBAH BACKEND YAAA, YANG DI BAWAH NYA INI --}}
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
 
         <div class="mb-6">
@@ -94,7 +88,7 @@
                 <div class="text-right">
                     <div class="font-bold text-green-600 text-lg">Rp 74.800</div>
 
-                    <a href="{{ route('admin.transaksi.detail') }}" class="text-xs text-green-600 flex items-center justify-end gap-1 mt-1 hover:text-green-800 font-medium transition cursor-pointer">
+                    <a href="{{ route('admin.transaksi.detail', 1) }}" class="text-xs text-green-600 flex items-center justify-end gap-1 mt-1 hover:text-green-800 font-medium transition cursor-pointer">
                         <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
                         Detail
                     </a>
@@ -119,7 +113,7 @@
                 </div>
                 <div class="text-right">
                     <div class="font-bold text-green-600 text-lg">Rp 38.500</div>
-                    <a href="{{ route('admin.transaksi.detail') }}" class="text-xs text-green-600 flex items-center justify-end gap-1 mt-1 hover:text-green-800 font-medium transition cursor-pointer">
+                    <a href="{{ route('admin.transaksi.detail', 2) }}" class="text-xs text-green-600 flex items-center justify-end gap-1 mt-1 hover:text-green-800 font-medium transition cursor-pointer">
                         Detail
                     </a>
                 </div>
@@ -143,7 +137,7 @@
                 </div>
                 <div class="text-right">
                     <div class="font-bold text-green-600 text-lg">Rp 27.500</div>
-                    <a href="{{ route('admin.transaksi.detail') }}" class="text-xs text-green-600 flex items-center justify-end gap-1 mt-1 hover:text-green-800 font-medium transition cursor-pointer">
+                    <a href="{{ route('admin.transaksi.detail', 3) }}" class="text-xs text-green-600 flex items-center justify-end gap-1 mt-1 hover:text-green-800 font-medium transition cursor-pointer">
                         Detail
                     </a>
                 </div>

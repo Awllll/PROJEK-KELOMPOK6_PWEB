@@ -1,0 +1,1304 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Transaksi;
+use Carbon\Carbon;
+
+class AdminDashboardController extends Controller
+{
+    public function index()
+    {
+        $today = Carbon::today();
+
+        $base = Transaksi::whereDate('created_at', $today);
+
+        $totalPenjualanHariIni = (clone $base)->sum('total_harga');
+        $jumlahTransaksi = (clone $base)->count();
+
+        $jumlahPelanggan = (clone $base)
+            ->whereNotNull('nama_pembeli')
+            ->distinct('nama_pembeli')
+            ->count('nama_pembeli');
+
+        $rataRataTransaksi = $jumlahTransaksi > 0
+            ? (int) round($totalPenjualanHariIni / $jumlahTransaksi)
+            : 0;
+
+        $riwayat = Transaksi::with(['user'])
+            ->whereDate('created_at', $today)
+            ->latest()
+            ->take(10)
+            ->get();
+
+        return view('admin.dashboard', compact(
+            'totalPenjualanHariIni',
+            'jumlahTransaksi',
+            'jumlahPelanggan',
+            'rataRataTransaksi',
+            'riwayat'
+        ));
+    }
+}
+
+
+
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Transaksi;
+
+class AdminTransaksiController extends Controller
+{
+    public function show($id)
+    {
+        $transaksi = Transaksi::with([
+            'user',
+            'metodePembayaran',
+            'detailTransaksi.produk',
+            // kalau kamu ada relasi topping pivot seperti di struk, biarkan ini optional:
+            // 'detailTransaksi.topping.topping'
+        ])->findOrFail($id);
+
+        return view('admin.transaksi.detail', compact('transaksi'));
+    }
+}
+
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+class AuthController extends Controller
+{
+    // Menampilkan Halaman Login
+    public function loginAdmin()
+    {
+        return view('login');
+    }
+
+    // PROSES LOGIN UTAMA
+    public function loginProcess(Request $request)
+    {
+        $credentials = $request->validate([
+            'username' => ['required'],
+            'password' => ['required'],
+        ]);
+
+        if (Auth::attempt($credentials)) {
+            $request->session()->regenerate();
+
+            $user = Auth::user();
+
+            // CEK JABATAN & ARAHKAN
+            if ($user->role === 'admin') {
+                return redirect()->intended('admin/dashboard');
+            }
+
+            if ($user->role === 'karyawan') {
+                return redirect()->intended('karyawan/dashboard');
+            }
+
+            // Jika role aneh, tendang keluar
+            Auth::logout();
+            return back()->withErrors(['username' => 'Akun tidak valid.']);
+        }
+
+        return back()->withErrors([
+            'username' => 'Username atau password salah.',
+        ]);
+    }
+
+    public function logout(Request $request)
+    {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+        return redirect('/login'); // Kembali ke halaman login umum
+    }
+}
+
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\EsBatu;
+use Illuminate\Http\Request;
+
+class EsBatuController extends Controller
+{
+    public function index(Request $request)
+    {
+        $query = EsBatu::query();
+
+        if ($request->has('search')) {
+            $query->where('nama_es', 'like', "%{$request->search}%");
+        }
+
+        $es_batus = $query->latest()->get();
+        return view('admin.es_batu.index', compact('es_batus'));
+    }
+
+    public function create()
+    {
+        return view('admin.es_batu.create');
+    }
+
+    public function store(Request $request)
+    {
+        $request->validate([
+            'nama_es' => 'required|string|max:255|unique:es_batus,nama_es',
+        ]);
+
+        EsBatu::create($request->all());
+
+        return redirect()->route('admin.es_batu.index')
+            ->with('success', 'Level es batu berhasil ditambahkan.');
+    }
+
+    public function edit($id)
+    {
+        $esBatu = EsBatu::findOrFail($id);
+        return view('admin.es_batu.edit', compact('esBatu'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $esBatu = EsBatu::findOrFail($id);
+
+        $request->validate([
+            'nama_es' => 'required|string|max:255|unique:es_batus,nama_es,' . $id,
+        ]);
+
+        $esBatu->update($request->all());
+
+        return redirect()->route('admin.es_batu.index')
+            ->with('success', 'Level es batu berhasil diperbarui.');
+    }
+
+    public function destroy($id)
+    {
+        EsBatu::findOrFail($id)->delete();
+        return redirect()->route('admin.es_batu.index')
+            ->with('success', 'Level es batu berhasil dihapus.');
+    }
+}
+
+
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\JenisSusu;
+use Illuminate\Http\Request;
+
+class JenisSusuController extends Controller
+{
+    public function index(Request $request)
+    {
+        $query = JenisSusu::query();
+
+        if ($request->has('search')) {
+            $query->where('nama_jenis_susu', 'like', "%{$request->search}%");
+        }
+
+        $jenis_susus = $query->latest()->get();
+        return view('admin.jenis_susu.index', compact('jenis_susus'));
+    }
+
+    public function create()
+    {
+        return view('admin.jenis_susu.create');
+    }
+
+    public function store(Request $request)
+    {
+        $request->validate([
+            'nama_jenis_susu' => 'required|string|max:255|unique:jenis_susus,nama_jenis_susu',
+            'stok'            => 'required|integer|min:0',
+        ]);
+
+        JenisSusu::create($request->all());
+
+        return redirect()->route('admin.jenis_susu.index')
+            ->with('success', 'Jenis susu berhasil ditambahkan.');
+    }
+
+    public function edit($id)
+    {
+        $jenisSusu = JenisSusu::findOrFail($id);
+        return view('admin.jenis_susu.edit', compact('jenisSusu'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $jenisSusu = JenisSusu::findOrFail($id);
+
+        $request->validate([
+            'nama_jenis_susu' => 'required|string|max:255|unique:jenis_susus,nama_jenis_susu,' . $id,
+            'stok'            => 'required|integer|min:0',
+        ]);
+
+        $jenisSusu->update($request->all());
+
+        return redirect()->route('admin.jenis_susu.index')
+            ->with('success', 'Jenis susu berhasil diperbarui.');
+    }
+
+    public function destroy($id)
+    {
+        JenisSusu::findOrFail($id)->delete();
+        return redirect()->route('admin.jenis_susu.index')
+            ->with('success', 'Jenis susu berhasil dihapus.');
+    }
+}
+
+
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Transaksi;
+use App\Models\Produk;
+use Illuminate\Http\Request;
+use Carbon\Carbon;
+
+class KaryawanDashboardController extends Controller
+{
+    public function index()
+    {
+        $transaksiHariIni = Transaksi::whereDate('created_at', today())->count();
+
+        $totalPendapatanHariIni = Transaksi::whereDate('created_at', today())
+            ->sum('total_harga');
+
+        $jumlahPelanggan = Transaksi::whereDate('created_at', today())
+            ->distinct('nama_pembeli')
+            ->count('nama_pembeli');
+
+        $menuTersedia = Produk::where('stok', '>', 0)
+            ->where('status', 'aktif')
+            ->count();
+
+        return view('karyawan.dashboard', compact(
+            'transaksiHariIni',
+            'totalPendapatanHariIni',
+            'jumlahPelanggan',
+            'menuTersedia'
+        ));
+    }
+}
+
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use App\Models\Produk;
+use App\Models\Ukuran;
+use App\Models\TingkatKemanisan;
+use App\Models\Topping;
+use Illuminate\Support\Facades\Auth;
+
+class KasirController extends Controller
+{
+    public function dashboard()
+    {
+        $produks = Produk::with('kategori')->get();
+        $pengguna = Auth::user();
+        return view('karyawan.dashboard', compact('produks', 'pengguna'));
+    }
+
+    public function makanan()
+    {
+        $makanan = Produk::whereHas('kategori', fn($q) => $q->where('nama', 'makanan'))->get();
+        return view('karyawan.menu.makanan', ['title' => 'Menu Makanan', 'menus' => $makanan]);
+    }
+
+    public function minuman()
+    {
+        $minuman = Produk::whereHas('kategori', fn($q) => $q->where('nama', 'minuman'))->get();
+        return view('karyawan.menu.minuman', ['title' => 'Menu Minuman', 'menus' => $minuman]);
+    }
+
+    public function personalisasiForm($id)
+    {
+        $produk = Produk::findOrFail($id);
+        $ukuran = Ukuran::all();
+        $kemanisan = TingkatKemanisan::all();
+        $topping = Topping::all();
+
+        return view('karyawan.personalisasi.form', compact('produk','ukuran','kemanisan','topping'));
+    }
+
+    public function addToCart(Request $request, $id)
+    {
+        $produk = Produk::findOrFail($id);
+        $cart = session()->get('cart', []);
+
+        if(strtolower($produk->kategori) != 'minuman' || !$request->has('ukuran_id')){
+            $found = false;
+
+            foreach($cart as $key => $item){
+                if($item['id'] == $produk->id && $item['tipe'] == 'biasa'){
+                    $cart[$key]['qty']++;
+                    $found = true;
+                    break;
+                }
+            }
+
+            if(!$found){
+                $cart[] = [
+                    'id' => $produk->id,
+                    'nama' => $produk->nama,
+                    'harga' => $produk->harga,
+                    'qty' => 1,
+                    'tipe' => 'biasa',
+                ];
+            }
+
+            session()->put('cart', $cart);
+            return back()->with('success', 'Produk berhasil ditambahkan ke keranjang!');
+        }
+
+        $ukuran = Ukuran::find($request->ukuran_id);
+        $kemanisan = TingkatKemanisan::find($request->kemanisan_id);
+        $topping_ids = $request->topping ?? [];
+        $topping = Topping::whereIn('id', $topping_ids)->get();
+
+        $total = $produk->harga + ($ukuran->harga_tambahan ?? 0);
+        foreach($topping as $top) $total += $top->harga;
+
+        $found = false;
+        foreach($cart as $key => $item){
+            if(
+                $item['id'] == $produk->id &&
+                $item['tipe'] == 'personalisasi' &&
+                $item['ukuran_id'] == $ukuran->id &&
+                $item['kemanisan_id'] == $kemanisan->id &&
+                $item['topping_id'] == $topping_ids
+            ){
+                $cart[$key]['qty']++;
+                $found = true;
+                break;
+            }
+        }
+
+        if(!$found){
+            $cart[] = [
+                'id' => $produk->id,
+                'nama' => $produk->nama,
+                'tipe' => 'personalisasi',
+                'harga' => $total,
+                'qty' => 1,
+                'ukuran_id' => $ukuran->id ?? null,
+                'kemanisan_id' => $kemanisan->id ?? null,
+                'topping_id' => $topping_ids,
+                'ukuran' => $ukuran->nama ?? null,
+                'kemanisan' => $kemanisan->nama ?? null,
+                'topping' => $topping->pluck('nama')->toArray(),
+            ];
+        }
+
+        session()->put('cart', $cart);
+        return back()->with('success', 'Minuman berhasil ditambahkan ke keranjang dengan personalisasi!');
+    }
+
+    public function cartRemove($key)
+    {
+        $cart = session()->get('cart', []);
+        if(isset($cart[$key])) {
+            unset($cart[$key]); // hapus item dari session cart
+        }
+        session()->put('cart', $cart); // simpan kembali session
+        return back()->with('success', 'Item berhasil dihapus dari keranjang');
+    }
+
+    public function cartClear()
+    {
+        session()->forget('cart'); // Hapus seluruh keranjang dari session
+        return back()->with('success', 'Keranjang berhasil dikosongkan!');
+    }
+
+    public function cartPlus($key)
+    {
+        $cart = session()->get('cart', []);
+        if(isset($cart[$key])) $cart[$key]['qty']++;
+        session()->put('cart', $cart);
+        return back();
+    }
+
+    public function cartMinus($key)
+    {
+        $cart = session()->get('cart', []);
+        if(isset($cart[$key])){
+            $cart[$key]['qty']--;
+            if($cart[$key]['qty'] <= 0) unset($cart[$key]);
+        }
+        session()->put('cart', $cart);
+        return back();
+    }
+
+    public function cart()
+    {
+        $cart = session()->get('cart', []);
+        $total = 0;
+        foreach($cart as $item) $total += ($item['harga'] ?? 0) * ($item['qty'] ?? 1);
+        return view('karyawan.transaksi.cart', compact('cart', 'total'));
+    }
+}
+
+
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Kategori;
+use Illuminate\Http\Request;
+
+class KategoriController extends Controller
+{
+    /**
+     * Menampilkan daftar kategori.
+     */
+    public function index(Request $request)
+    {
+        $query = Kategori::query();
+
+        // Fitur Pencarian
+        if ($request->has('search')) {
+            $query->where('nama_kategori', 'like', "%{$request->search}%");
+        }
+
+        // Ambil data terbaru
+        $kategoris = $query->latest()->get();
+
+        return view('admin.kategori.index', compact('kategoris'));
+    }
+
+    /**
+     * Menampilkan form tambah kategori.
+     */
+    public function create()
+    {
+        return view('admin.kategori.create');
+    }
+
+    /**
+     * Menyimpan data kategori baru.
+     */
+    public function store(Request $request)
+    {
+        // Validasi
+        $request->validate([
+            // Pastikan nama tabel 'kategoris' dan kolom 'nama_kategori' sesuai migrasi
+            'nama_kategori' => 'required|string|max:255|unique:kategoris,nama_kategori',
+            'deskripsi'     => 'nullable|string',
+        ]);
+
+        // Simpan ke Database
+        Kategori::create([
+            'nama_kategori' => $request->nama_kategori,
+            'deskripsi'     => $request->deskripsi,
+        ]);
+
+        // Redirect ke route admin
+        return redirect()->route('admin.kategori.index')
+            ->with('success', 'Kategori berhasil ditambahkan.');
+    }
+
+    /**
+     * Menampilkan form edit kategori.
+     */
+    public function edit(string $id)
+    {
+        $kategori = Kategori::findOrFail($id);
+        return view('admin.kategori.edit', compact('kategori'));
+    }
+
+    /**
+     * Update data kategori.
+     */
+    public function update(Request $request, string $id)
+    {
+        $kategori = Kategori::findOrFail($id);
+
+        $request->validate([
+            // Validasi unique kecuali ID ini sendiri
+            'nama_kategori' => 'required|string|max:255|unique:kategoris,nama_kategori,' . $id,
+            'deskripsi'     => 'nullable|string',
+        ]);
+
+        $kategori->update([
+            'nama_kategori' => $request->nama_kategori,
+            'deskripsi'     => $request->deskripsi,
+        ]);
+
+        return redirect()->route('admin.kategori.index')
+            ->with('success', 'Kategori berhasil diperbarui.');
+    }
+
+    /**
+     * Hapus kategori.
+     */
+    public function destroy(string $id)
+    {
+        $kategori = Kategori::findOrFail($id);
+        $kategori->delete();
+
+        return redirect()->route('admin.kategori.index')
+            ->with('success', 'Kategori berhasil dihapus.');
+    }
+}
+
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\KepekatanMatcha;
+use Illuminate\Http\Request;
+
+class KepekatanMatchaController extends Controller
+{
+    public function index(Request $request)
+    {
+        $query = KepekatanMatcha::query();
+
+        if ($request->has('search')) {
+            $query->where('nama_kepekatan', 'like', "%{$request->search}%");
+        }
+
+        $kepekatans = $query->latest()->get();
+        return view('admin.kepekatan.index', compact('kepekatans'));
+    }
+
+    public function create()
+    {
+        return view('admin.kepekatan.create');
+    }
+
+    public function store(Request $request)
+    {
+        $request->validate([
+            'nama_kepekatan' => 'required|string|max:255|unique:kepekatan_matchas,nama_kepekatan',
+            'stok'           => 'required|integer|min:0',
+        ]);
+
+        KepekatanMatcha::create($request->all());
+
+        return redirect()->route('admin.kepekatan.index')
+            ->with('success', 'Level kepekatan berhasil ditambahkan.');
+    }
+
+    public function edit($id)
+    {
+        $kepekatan = KepekatanMatcha::findOrFail($id);
+        return view('admin.kepekatan.edit', compact('kepekatan'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $kepekatan = KepekatanMatcha::findOrFail($id);
+
+        $request->validate([
+            'nama_kepekatan' => 'required|string|max:255|unique:kepekatan_matchas,nama_kepekatan,' . $id,
+            'stok'           => 'required|integer|min:0',
+        ]);
+
+        $kepekatan->update($request->all());
+
+        return redirect()->route('admin.kepekatan.index')
+            ->with('success', 'Level kepekatan berhasil diperbarui.');
+    }
+
+    public function destroy($id)
+    {
+        KepekatanMatcha::findOrFail($id)->delete();
+        return redirect()->route('admin.kepekatan.index')
+            ->with('success', 'Level kepekatan berhasil dihapus.');
+    }
+}
+
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use App\Models\Produk;
+
+class MenuController extends Controller
+{
+    public function index()
+    {
+        $menus = Produk::with('kategori')->orderBy('nama', 'asc')->get();
+
+        $totalMenu = Produk::count();
+        $menuTersedia = Produk::where('stok', '>', 0)->count();
+        $lastUpdate = now()->format('d M Y');
+
+        return view('karyawan.menu.index', compact('menus', 'totalMenu', 'menuTersedia', 'lastUpdate'));
+    }
+
+    public function makanan()
+    {
+        $menus = Produk::with('kategori')
+            ->whereHas('kategori', function($q){
+                $q->where('nama_kategori', 'makanan');
+            })->orderBy('nama', 'asc')->get();
+
+        return view('karyawan.menu.index', compact('menus'));
+    }
+
+    public function minuman()
+    {
+        $menus = Produk::with('kategori')
+            ->whereHas('kategori', function($q){
+                $q->where('nama_kategori', 'minuman');
+            })->orderBy('nama', 'asc')->get();
+
+        return view('karyawan.menu.index', compact('menus'));
+    }
+}
+
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+
+class PersonalisasiController extends Controller
+{
+    //
+}
+
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Produk;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+
+class ProdukController extends Controller
+{
+    /**
+     * Menampilkan daftar produk (Admin).
+     */
+    public function index(Request $request)
+    {
+        $query = Produk::query();
+
+        // Fitur Pencarian
+        if ($request->has('search')) {
+            $search = $request->search;
+            $query->where('nama', 'like', "%{$search}%")
+                  ->orWhere('kategori', 'like', "%{$search}%");
+        }
+
+        // Ambil data terbaru
+        $produks = $query->latest()->get();
+
+        return view('admin.produk.index', compact('produks'));
+    }
+
+    /**
+     * Menampilkan form tambah produk.
+     */
+    public function create()
+    {
+        // Kita gunakan array statis dulu karena belum ada tabel kategori khusus
+        // Nanti jika sudah buat tabel kategori, bisa diganti: Kategori::all();
+        $kategoris = ['Minuman', 'Makanan', 'Topping', 'Snack'];
+
+        return view('admin.produk.create', compact('kategoris'));
+    }
+
+    /**
+     * Menyimpan produk baru.
+     */
+    public function store(Request $request)
+    {
+        $request->validate([
+            'nama'      => 'required|string|max:255',
+            'kategori'  => 'required|string', // Sesuai tabel migration sebelumnya
+            'harga'     => 'required|numeric|min:0',
+            'stok'      => 'required|integer|min:0',
+            'status'    => 'required|in:tersedia,habis',
+            'deskripsi' => 'nullable|string',
+            'gambar'    => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
+        ]);
+
+        $data = $request->all();
+
+        // Upload Gambar ke Storage (Lebih aman & standar Laravel)
+        if ($request->hasFile('gambar')) {
+            $path = $request->file('gambar')->store('produk_images', 'public');
+            $data['gambar'] = 'storage/' . $path;
+        }
+
+        Produk::create($data);
+
+        return redirect()->route('admin.produk.index')
+            ->with('success', 'Produk berhasil ditambahkan.');
+    }
+
+    /**
+     * Menampilkan form edit produk.
+     */
+    public function edit($id)
+    {
+        $produk = Produk::findOrFail($id);
+        $kategoris = ['Minuman', 'Makanan', 'Topping', 'Snack'];
+
+        return view('admin.produk.edit', compact('produk', 'kategoris'));
+    }
+
+    /**
+     * Update data produk.
+     */
+    public function update(Request $request, $id)
+    {
+        $produk = Produk::findOrFail($id);
+
+        $request->validate([
+            'nama'      => 'required|string|max:255',
+            'kategori'  => 'required|string',
+            'harga'     => 'required|numeric|min:0',
+            'stok'      => 'required|integer|min:0',
+            'status'    => 'required|in:tersedia,habis',
+            'deskripsi' => 'nullable|string',
+            'gambar'    => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
+        ]);
+
+        $data = $request->all();
+
+        // Cek Gambar Baru
+        if ($request->hasFile('gambar')) {
+            // Hapus gambar lama jika ada (opsional, agar hemat storage)
+            if ($produk->gambar) {
+                // Konversi path 'storage/...' kembali ke path disk asli untuk dihapus
+                $oldPath = str_replace('storage/', '', $produk->gambar);
+                Storage::disk('public')->delete($oldPath);
+            }
+
+            $path = $request->file('gambar')->store('produk_images', 'public');
+            $data['gambar'] = 'storage/' . $path;
+        }
+
+        $produk->update($data);
+
+        return redirect()->route('admin.produk.index')
+            ->with('success', 'Produk berhasil diperbarui.');
+    }
+
+    /**
+     * Hapus produk.
+     */
+    public function destroy($id)
+    {
+        $produk = Produk::findOrFail($id);
+
+        // Hapus file gambar dari penyimpanan
+        if ($produk->gambar) {
+            $oldPath = str_replace('storage/', '', $produk->gambar);
+            Storage::disk('public')->delete($oldPath);
+        }
+
+        $produk->delete();
+
+        return redirect()->route('admin.produk.index')
+            ->with('success', 'Produk berhasil dihapus.');
+    }
+}
+
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\TingkatKemanisan;
+use Illuminate\Http\Request;
+
+class TingkatKemanisanController extends Controller
+{
+    public function index(Request $request)
+    {
+        $query = TingkatKemanisan::query();
+
+        if ($request->has('search')) {
+            $query->where('nama_tingkat', 'like', "%{$request->search}%");
+        }
+
+        $tingkat_kemanisans = $query->latest()->get();
+        return view('admin.tingkat_kemanisan.index', compact('tingkat_kemanisans'));
+    }
+
+    public function create()
+    {
+        return view('admin.tingkat_kemanisan.create');
+    }
+
+    public function store(Request $request)
+    {
+        $request->validate([
+            'nama_tingkat' => 'required|string|max:255|unique:tingkat_kemanisans,nama_tingkat',
+        ]);
+
+        TingkatKemanisan::create($request->all());
+
+        return redirect()->route('admin.tingkat_kemanisan.index')
+            ->with('success', 'Tingkat kemanisan berhasil ditambahkan.');
+    }
+
+    public function edit($id)
+    {
+        $tingkatKemanisan = TingkatKemanisan::findOrFail($id);
+        return view('admin.tingkat_kemanisan.edit', compact('tingkatKemanisan'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $tingkatKemanisan = TingkatKemanisan::findOrFail($id);
+
+        $request->validate([
+            'nama_tingkat' => 'required|string|max:255|unique:tingkat_kemanisans,nama_tingkat,' . $id,
+        ]);
+
+        $tingkatKemanisan->update($request->all());
+
+        return redirect()->route('admin.tingkat_kemanisan.index')
+            ->with('success', 'Tingkat kemanisan berhasil diperbarui.');
+    }
+
+    public function destroy($id)
+    {
+        TingkatKemanisan::findOrFail($id)->delete();
+        return redirect()->route('admin.tingkat_kemanisan.index')
+            ->with('success', 'Tingkat kemanisan berhasil dihapus.');
+    }
+}
+
+
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Topping;
+use Illuminate\Http\Request;
+
+class ToppingController extends Controller
+{
+    public function index(Request $request)
+    {
+        $query = Topping::query();
+
+        if ($request->has('search')) {
+            $query->where('nama_topping', 'like', "%{$request->search}%");
+        }
+
+        $toppings = $query->latest()->get();
+        return view('admin.topping.index', compact('toppings'));
+    }
+
+    public function create()
+    {
+        return view('admin.topping.create');
+    }
+
+
+    public function store(Request $request)
+    {
+        $request->validate([
+            'nama_topping' => 'required|string|max:255|unique:toppings,nama_topping',
+            'harga'        => 'required|numeric|min:0',
+            'stok'         => 'required|integer|min:0',
+            'status'       => 'required|in:tersedia,habis',
+        ]);
+
+        Topping::create($request->all());
+
+        return redirect()->route('admin.topping.index')
+            ->with('success', 'Toping berhasil ditambahkan.');
+    }
+
+    public function edit($id)
+    {
+        $topping = Topping::findOrFail($id);
+        return view('admin.topping.edit', compact('topping'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $topping = Topping::findOrFail($id);
+
+        $request->validate([
+            'nama_topping' => 'required|string|max:255|unique:toppings,nama_topping,' . $id,
+            'harga'        => 'required|numeric|min:0',
+            'stok'         => 'required|integer|min:0',
+            'status'       => 'required|in:tersedia,habis',
+        ]);
+
+        $topping->update($request->all());
+
+        return redirect()->route('admin.topping.index')
+            ->with('success', 'Toping berhasil diperbarui.');
+    }
+
+    public function destroy($id)
+    {
+        Topping::findOrFail($id)->delete();
+        return redirect()->route('admin.topping.index')
+            ->with('success', 'Toping berhasil dihapus.');
+    }
+}
+
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use App\Models\Transaksi;
+use App\Models\DetailTransaksi;
+use App\Models\DetailTransaksiTopping;
+use App\Models\Produk;
+use App\Models\Topping;
+use App\Models\Pengguna;
+use App\Models\Kategori;
+use App\Models\MetodePembayaran;
+use App\Models\TingkatKemanisan;
+use App\Models\Ukuran;
+use Illuminate\Support\Facades\Auth;
+
+class TransaksiController extends Controller
+{
+
+    public function index()
+    {
+         $transaksi = Transaksi::latest()->get();
+
+        return view('karyawan.transaksi.index', compact('transaksi'));
+    }
+
+    public function show($id)
+    {
+        $transaksi = Transaksi::with([
+            'detailTransaksi.produk',
+            'detailTransaksiTopping.topping'
+        ])->findOrFail($id);
+
+        return view('karyawan.transaksi.show', compact('transaksi'));
+    }
+
+    public function checkoutForm()
+    {
+        $cart = session()->get('cart', []);
+        if(empty($cart)) return redirect()->back()->with('error','Keranjang kosong!');
+
+        $total = 0;
+        foreach($cart as $item) $total += ($item['harga'] ?? 0) * ($item['qty'] ?? 1);
+
+        return view('karyawan.transaksi.checkout', compact('cart','total'));
+    }
+
+    public function confirmPayment(Request $request)
+    {
+        $cart = session()->get('cart', []);
+        if(empty($cart)) {
+            return redirect()->route('karyawan.transaksi.checkout.form')->with('error', 'Keranjang kosong!');
+        }
+
+        $request->validate(['nama_pembeli' => 'required|string|max:100']);
+
+        session(['checkout_data' => ['nama_pembeli' => $request->nama_pembeli]]);
+
+        return redirect()->route('karyawan.transaksi.checkout.metode');
+    }
+
+    public function metodePembayaran()
+    {
+        $cart = session()->get('cart', []);
+        $checkoutData = session('checkout_data', []);
+        if(empty($cart) || empty($checkoutData))
+            return redirect()->route('karyawan.transaksi.index')->with('error','Keranjang atau data pembeli kosong!');
+
+        $metode = DB::table('metode_pembayaran')->get();
+        // Kalau metode pembayaran kosong
+        if($metode->isEmpty()) {
+            return redirect()->route('karyawan.transaksi.index')
+                            ->with('error', 'Belum ada metode pembayaran tersedia.');
+        }
+        $total = 0;
+        foreach($cart as $item) $total += ($item['harga'] ?? 0) * ($item['qty'] ?? 1);
+        $metode = DB::table('metode_pembayaran')->get();
+        return view('karyawan.transaksi.metode_pembayaran', compact('cart','total', 'metode'));
+    }
+
+    public function checkout(Request $request)
+    {
+        $cart = session()->get('cart', []);
+        $checkoutData = session('checkout_data', []);
+        if(empty($cart) || empty($checkoutData)) {
+            return redirect()->route('karyawan.menu.index')
+                            ->with('error','Keranjang atau data pembeli kosong!');
+        }
+
+        $request->validate(['metode_pembayaran_id' => 'required|exists:metode_pembayaran,id']);
+
+        $totalHarga = 0;
+        foreach($cart as $item) $totalHarga += ($item['harga'] ?? 0) * ($item['qty'] ?? 1);
+
+        $transaksi = null;
+
+        DB::transaction(function() use($request, $cart, $totalHarga, $checkoutData, &$transaksi) {
+            $transaksi = Transaksi::create([
+                'user_id' => auth()->id(),
+                'metode_pembayaran' => $request->metode_pembayaran_id,
+                'nama_pembeli' => $checkoutData['nama_pembeli'],
+                'total_harga' => $totalHarga,
+                'kode_transaksi' => 'TRX-' . time(),
+                'status' => 'selesai',
+            ]);
+
+            foreach($cart as $item){
+                $produkId = $item['id'] ?? null;
+
+                $detailData = [
+                    'transaksi_id' => $transaksi->id,
+                    'produk_id' => $produkId,
+                    'jumlah' => $item['qty'] ?? 1,
+                    'harga_saat_transaksi' => $item['harga'] ?? 0,
+                    'ukuran_id' => $item['ukuran_id'] ?? null,
+                    'kemanisan_id' => $item['kemanisan_id'] ?? null,
+                    'esbatu_id' => $item['esbatu_id'] ?? null,
+                    'susu_id' => $item['susu_id'] ?? null,
+                    'kepekatan_id' => $item['kepekatan_id'] ?? null,
+                ];
+
+                // Kalau personalisasi, isi detailnya
+                if(($item['tipe'] ?? '') == 'personalisasi'){
+                    $detailData['ukuran_id'] = $item['ukuran_id'] ?? null;
+                    $detailData['kemanisan_id'] = $item['kemanisan_id'] ?? null;
+                    $detailData['esbatu_id'] = $item['esbatu_id'] ?? null;
+                    $detailData['susu_id'] = $item['susu_id'] ?? null;
+                    $detailData['kepekatan_id'] = $item['kepekatan_id'] ?? null;
+                }
+
+                $detail = DetailTransaksi::create($detailData);
+                if($produkId){
+                    $produk = Produk::find($produkId);
+                    if($produk){
+                        $produk->stok -= ($item['qty'] ?? 1);
+                        $produk->save();
+                    }
+                }
+
+                if(!empty($item['topping_id'])){
+                    foreach($item['topping_id'] as $tid){
+                        $topping = Topping::find($tid);
+
+                        DetailTransaksiTopping::create([
+                            'detail_transaksi_id' => $detail->id,
+                            'topping_id' => $tid,
+                            'harga_topping_saat_transaksi' => $topping ? $topping->harga : 0
+                        ]);
+
+                        $topping = Topping::find($tid);
+                        if($topping){
+                            $topping->stok -= ($item['qty'] ?? 1);
+                            $topping->save();
+                        }
+                    }
+                }
+            }
+        });
+
+        session()->forget(['cart','checkout_data']);
+        return redirect()->route('karyawan.transaksi.struk', $transaksi->id)->with('success','Transaksi berhasil disimpan!');
+    }
+
+    public function struk($id)
+    {
+        $transaksi = Transaksi::with([
+            'metodePembayaran',
+            'pengguna',
+            'detailTransaksi.produk',
+            'detailTransaksi.ukuran',
+            'detailTransaksi.kemanisan',
+            'detailTransaksi.topping'
+        ])->findOrFail($id);
+
+        return view('karyawan.transaksi.struk', compact('transaksi'));
+    }
+}
+
+
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Ukuran;
+use Illuminate\Http\Request;
+
+class UkuranController extends Controller
+{
+    public function index(Request $request)
+    {
+        $query = Ukuran::query();
+
+        if ($request->has('search')) {
+            $query->where('nama_ukuran', 'like', "%{$request->search}%");
+        }
+
+        $ukurans = $query->latest()->get();
+        return view('admin.ukuran.index', compact('ukurans'));
+    }
+
+    public function create()
+    {
+        return view('admin.ukuran.create');
+    }
+
+    public function store(Request $request)
+    {
+        $request->validate([
+            'nama_ukuran'    => 'required|string|max:255|unique:ukurans,nama_ukuran',
+            'harga_tambahan' => 'required|numeric|min:0',
+            'stok'           => 'required|integer|min:0',
+        ]);
+
+        Ukuran::create($request->all());
+
+        return redirect()->route('admin.ukuran.index')
+            ->with('success', 'Ukuran berhasil ditambahkan.');
+    }
+
+    public function edit($id)
+    {
+        $ukuran = Ukuran::findOrFail($id);
+        return view('admin.ukuran.edit', compact('ukuran'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $ukuran = Ukuran::findOrFail($id);
+
+        $request->validate([
+            'nama_ukuran'    => 'required|string|max:255|unique:ukurans,nama_ukuran,' . $id,
+            'harga_tambahan' => 'required|numeric|min:0',
+            'stok'           => 'required|integer|min:0',
+        ]);
+
+        $ukuran->update($request->all());
+
+        return redirect()->route('admin.ukuran.index')
+            ->with('success', 'Ukuran berhasil diperbarui.');
+    }
+
+    public function destroy($id)
+    {
+        Ukuran::findOrFail($id)->delete();
+        return redirect()->route('admin.ukuran.index')
+            ->with('success', 'Ukuran berhasil dihapus.');
+    }
+}
+
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+
+class UserController extends Controller
+{
+    public function index(Request $request)
+    {
+        // Mulai query khusus karyawan
+        $query = User::where('role', 'karyawan');
+
+        // FITUR CARI KARYAWAN
+        if ($request->has('search')) {
+            $search = $request->search;
+            $query->where(function($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('email', 'like', "%{$search}%")
+                  ->orWhere('username', 'like', "%{$search}%");
+            });
+        }
+
+        $users = $query->get();
+        return view('admin.karyawan.index', compact('users'));
+    }
+
+    public function create()
+    {
+        return view('admin.karyawan.create');
+    }
+
+    public function store(Request $request)
+    {
+        $request->validate([
+            'name'       => 'required|string|max:255',
+            'username'   => 'required|string|max:255|unique:users',
+            'email'      => 'required|email|unique:users',
+            'password'   => 'required|min:6',
+            'no_telepon' => 'nullable|string|max:15',
+            'status'     => 'required|in:aktif,nonaktif',
+        ]);
+
+        User::create([
+            'name'       => $request->name,
+            'username'   => $request->username,
+            'email'      => $request->email,
+            'password'   => Hash::make($request->password),
+            'role'       => 'karyawan',
+            'no_telepon' => $request->no_telepon,
+            'status'     => $request->status,
+        ]);
+
+        return redirect()->route('admin.users.index')->with('success', 'Karyawan berhasil ditambahkan.');
+    }
+
+    public function edit($id)
+    {
+        $user = User::findOrFail($id);
+        return view('admin.karyawan.edit', compact('user'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $user = User::findOrFail($id);
+
+        $request->validate([
+            'name'       => 'required|string|max:255',
+            'username'   => 'required|string|max:255|unique:users,username,' . $id,
+            'email'      => 'required|email|unique:users,email,' . $id,
+            'no_telepon' => 'nullable|string|max:15',
+            'status'     => 'required|in:aktif,nonaktif',
+        ]);
+
+        $user->name       = $request->name;
+        $user->username   = $request->username;
+        $user->email      = $request->email;
+        $user->no_telepon = $request->no_telepon;
+        $user->status     = $request->status;
+
+        if ($request->filled('password')) {
+            $user->password = Hash::make($request->password);
+        }
+
+        $user->save();
+
+        return redirect()->route('admin.users.index')->with('success', 'Data karyawan diperbarui.');
+    }
+
+    public function destroy($id)
+    {
+        User::findOrFail($id)->delete();
+        return redirect()->route('admin.users.index')->with('success', 'Karyawan dihapus.');
+    }
+}

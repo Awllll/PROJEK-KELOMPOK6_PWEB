@@ -1,0 +1,379 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class DetailTransaksi extends Model
+{
+    protected $table = 'detail_transaksi';
+
+    protected $fillable = [
+        'transaksi_id',
+        'produk_id',
+        'ukuran_id',
+        'kemanisan_id',
+        'jumlah',
+        'harga_saat_transaksi',
+    ];
+
+    public function transaksi()
+    {
+        return $this->belongsTo(Transaksi::class);
+    }
+
+    public function produk()
+    {
+        return $this->belongsTo(Produk::class);
+    }
+
+    public function ukuran()
+    {
+        return $this->belongsTo(Ukuran::class);
+    }
+
+    public function kemanisan()
+    {
+        return $this->belongsTo(TingkatKemanisan::class, 'kemanisan_id');
+    }
+
+    public function topping()
+    {
+        return $this->hasMany(DetailTransaksiTopping::class);
+    }
+}
+
+
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class DetailTransaksiTopping extends Model
+{
+    protected $table = 'detail_transaksi_topping';
+
+    protected $fillable = [
+        'detail_transaksi_id',
+        'topping_id',
+        'harga_topping_saat_transaksi',
+    ];
+
+    public function detailTransaksi()
+    {
+        return $this->belongsTo(DetailTransaksi::class);
+    }
+
+    public function topping()
+    {
+        return $this->belongsTo(Topping::class);
+    }
+}
+
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class EsBatu extends Model
+{
+    use HasFactory;
+
+    protected $table = 'es_batus';
+
+    protected $fillable = [
+        'nama_es',
+    ];
+}
+
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class EsBatu extends Model
+{
+    use HasFactory;
+
+    protected $table = 'es_batus';
+
+    protected $fillable = [
+        'nama_es',
+    ];
+}
+
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class JenisSusu extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'nama_jenis_susu',
+        // 'harga_tambahan', // <--- Dihapus
+        'stok',
+    ];
+}
+
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Kategori extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'nama_kategori',
+        'deskripsi',
+    ];
+
+    public function produk()
+    {
+        return $this->hasMany(Produk::class);
+    }
+}
+
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class KepekatanMatcha extends Model
+{
+    use HasFactory;
+
+    protected $table = 'kepekatan_matchas'; 
+
+    protected $fillable = [
+        'nama_kepekatan',
+        'stok',
+    ];
+}
+
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class MetodePembayaran extends Model
+{
+    protected $table = 'metode_pembayaran';
+
+    protected $fillable = [
+        'nama',
+        'status',
+    ];
+
+    public function transaksi()
+    {
+        return $this->hasMany(Transaksi::class);
+    }
+}
+
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Produk extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'nama',
+        'kategori',
+        'harga',
+        'stok',
+        'status',
+        'deskripsi',
+        'gambar',
+    ];
+
+    public function kategori()
+    {
+        return $this->belongsTo(Kategori::class, 'kategori_id');
+    }
+
+    public function detailTransaksi()
+    {
+        return $this->hasMany(DetailTransaksi::class);
+    }
+}
+
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class TingkatKemanisan extends Model
+{
+    use HasFactory;
+
+    protected $table = 'tingkat_kemanisans';
+
+    protected $fillable = [
+        'nama_tingkat',
+    ];
+}
+
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Topping extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'nama_topping',
+        'harga',
+        'status',
+        'stok',
+    ];
+
+    public function detailTransaksiTopping()
+    {
+        return $this->hasMany(DetailTransaksiTopping::class);
+    }
+}
+
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Transaksi extends Model
+{
+     protected $table = 'transaksi';
+
+    protected $fillable = [
+        'user_id',
+        'kode_transaksi',
+        'nama_pembeli',
+        'total_harga',
+        'metode_pembayaran',
+        'status',
+    ];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function metodePembayaran()
+    {
+        return $this->belongsTo(MetodePembayaran::class);
+    }
+
+    public function detail()
+    {
+        return $this->hasMany(DetailTransaksi::class);
+    }
+
+    public function detailTransaksi()
+    {
+        return $this->hasMany(DetailTransaksi::class, 'transaksi_id', 'id');
+    }
+}
+
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
+class Ukuran extends Model
+{
+    use HasFactory;
+
+    protected $table = 'ukurans';
+    protected $fillable = [
+        'nama_ukuran',
+        'harga_tambahan',
+        'stok',
+    ];
+
+    public function detailTransaksi()
+    {
+        return $this->hasMany(DetailTransaksi::class);
+    }
+}
+
+<?php
+
+namespace App\Models;
+
+// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+
+class User extends Authenticatable
+{
+    /** @use HasFactory<\Database\Factories\UserFactory> */
+    use HasFactory, Notifiable;
+
+    /**
+     * The attributes that are mass assignable.
+     *
+     * @var list<string>
+     */
+    protected $fillable = [
+        'name',
+        'username',
+        'email',
+        'password',
+        'role',
+        'no_telepon', // Tambahan
+        'status',     // Tambahan
+    ];
+
+    /**
+     * The attributes that should be hidden for serialization.
+     *
+     * @var list<string>
+     */
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+        ];
+    }
+}

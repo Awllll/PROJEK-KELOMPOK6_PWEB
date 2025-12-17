@@ -15,8 +15,12 @@ return new class extends Migration
             $table->id();
             $table->foreignId('transaksi_id')->constrained('transaksi')->cascadeOnDelete();
             $table->foreignId('produk_id')->constrained('produks')->onDelete('cascade');
-            $table->foreignId('ukuran_id')->constrained('ukurans');
-            $table->foreignId('kemanisan_id')->constrained('tingkat_kemanisans')->onDelete('cascade');
+            
+            // PERBAIKAN: Tambahkan ->nullable() untuk kolom ukuran_id dan kemanisan_id
+            // Karena tidak semua produk memiliki personalisasi (ukuran & kemanisan)
+            $table->foreignId('ukuran_id')->nullable()->constrained('ukurans');
+            $table->foreignId('kemanisan_id')->nullable()->constrained('tingkat_kemanisans')->onDelete('cascade');
+            
             $table->integer('jumlah');
             $table->integer('harga_saat_transaksi');
             $table->timestamps();

@@ -1,27 +1,120 @@
-@extends('layout.karyawan')
+@extends('layouts.karyawan')
+
+@section('title', 'Menu Makanan')
 
 @section('content')
-<h2 class="mb-3">{{ $title }}</h2>
-<div class="row">
-    @foreach ($menus as $item)
-        <div class="col-md-3 mb-4">
-            <div class="card p-2">
-                <div style="width: 120px; height: 120px; margin:auto; overflow:hidden; border-radius:10px;">
-                    <img src="{{ asset($item->gambar) }}" alt="{{ $item->nama }}"
-                         style="width:100%; height:100%; object-fit:cover;">
+<div class="mb-8">
+    @if(session('success'))
+    <div class="bg-green-100 text-green-800 p-3 rounded mb-4">
+        {{ session('success') }}
+    </div>
+    @endif
+    
+    <div class="flex justify-between items-center">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-800">Menu Makanan</h1>
+            <p class="text-gray-600">Pilih makanan untuk ditambahkan ke transaksi</p>
+        </div>
+        <div class="flex space-x-2">
+            <a href="{{ route('karyawan.cart.index') }}"
+               class="px-4 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600 transition-colors text-sm">
+                🛒 Keranjang
+            </a>
+            <a href="{{ route('karyawan.menu.index') }}"
+               class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors text-sm">
+                Semua Menu
+            </a>
+            <a href="{{ route('karyawan.menu.minuman') }}"
+               class="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors text-sm">
+                Lihat Minuman
+            </a>
+        </div>
+    </div>
+</div>
+
+@if(isset($menus) && $menus->count() > 0)
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        @foreach($menus as $item)
+        <div class="stats-card p-5 hover:shadow-lg transition-shadow">
+            <div class="flex items-start">
+                <!-- Gambar Produk -->
+                <div class="w-24 h-24 bg-gray-100 rounded-lg flex items-center justify-center mr-4 overflow-hidden">
+                    @if(!empty($item->gambar))
+                        <img src="{{ asset($item->gambar) }}"
+                             alt="{{ $item->nama }}"
+                             class="w-full h-full object-cover">
+                    @else
+                        <span class="text-3xl text-gray-400">🍽️</span>
+                    @endif
                 </div>
 
-                <div class="card-body">
-                    <h5 class="card-title">{{ $item->nama }}</h5>
-                    <p class="card-text">Rp {{ number_format($item->harga) }}</p>
+                <!-- Info Produk -->
+                <div class="flex-1">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h3 class="font-semibold text-gray-800 text-lg">{{ $item->nama }}</h3>
+                            <p class="text-sm text-gray-500 mt-1">
+                                {{ $item->kategori->nama_kategori ?? 'Makanan' }}
+                            </p>
+                        </div>
+                        <span class="px-2 py-1 text-xs font-medium {{ $item->stok > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700' }} rounded">
+                            {{ $item->stok > 0 ? 'Stok: ' . $item->stok : 'Stok Habis' }}
+                        </span>
+                    </div>
 
-                    <form action="{{ route('kasir.addToCart', $item->id) }}" method="POST">
-                        @csrf
-                        <button type="submit" class="btn btn-success w-100">Tambah</button>
-                    </form>
+                    <p class="text-gray-600 text-sm mt-3 line-clamp-2">
+                        {{ $item->deskripsi ?? 'Tidak ada deskripsi' }}
+                    </p>
+
+                    <div class="flex items-center justify-between mt-4">
+                        <div>
+                            <p class="text-lg font-bold text-emerald-600">
+                                Rp {{ number_format($item->harga, 0, ',', '.') }}
+                            </p>
+                        </div>
+
+                        <!-- MAKANAN: Langsung tambah -->
+                        @if($item->stok > 0)
+                            <form action="{{ route('karyawan.cart.add', $item->id) }}" method="POST">
+                                @csrf
+                                <button type="submit"
+                                        class="px-4 py-2 bg-emerald-500 text-white text-sm font-medium rounded-lg hover:bg-emerald-600 transition-colors">
+                                    <span class="flex items-center">
+                                        <svg class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                                        </svg>
+                                        Tambah
+                                    </span>
+                                </button>
+                            </form>
+                        @else
+                            <button disabled
+                                    class="px-4 py-2 bg-gray-200 text-gray-500 text-sm font-medium rounded-lg cursor-not-allowed">
+                                Stok Habis
+                            </button>
+                        @endif
+                    </div>
                 </div>
             </div>
         </div>
-    @endforeach
-</div>
+        @endforeach
+    </div>
+@else
+    <div class="stats-card p-12 text-center">
+        <span class="text-6xl mb-4 block">🍽️</span>
+        <h3 class="text-lg font-medium text-gray-800 mb-2">Belum ada menu makanan</h3>
+        <p class="text-gray-500 mb-4">Silakan hubungi admin untuk menambahkan menu</p>
+    </div>
+@endif
 @endsection
+
+@push('styles')
+<style>
+    .line-clamp-2 {
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+    }
+</style>
+@endpush
